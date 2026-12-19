@@ -1,0 +1,5 @@
+{
+  "name": "Remis San Roque",
+  "description": "Aplicación web de solicitud de viajes y panel de central en tiempo real para la remisería Remis San Roque.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]

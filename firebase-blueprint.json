@@ -1,0 +1,379 @@
+{
+  "entities": {
+    "Viaje": {
+      "title": "Viaje",
+      "description": "Solicitud de remís registrada en Remis San Roque con datos del pasajero, recorrido, móvil/chofer asignado, tarifa y estado.",
+      "type": "object",
+      "properties": {
+        "clienteUid": {
+          "type": "string",
+          "description": "UID del usuario autenticado que solicitó el viaje.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "choferUid": {
+          "type": "string",
+          "description": "UID del chofer aprobado asignado al viaje (vacío si aún no fue aceptado por un chofer desde su portal).",
+          "maxLength": 128
+        },
+        "nombre": {
+          "type": "string",
+          "description": "Nombre completo del pasajero.",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "telefono": {
+          "type": "string",
+          "description": "Teléfono del pasajero obtenido automáticamente de Google Auth si está disponible (puede ser vacío).",
+          "maxLength": 30
+        },
+        "origen": {
+          "type": "string",
+          "description": "Dirección de origen donde se retira al pasajero.",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "destino": {
+          "type": "string",
+          "description": "Dirección de destino del viaje.",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "origenCoords": {
+          "type": "object",
+          "description": "Coordenadas geográficas { lat, lng } de origen o null."
+        },
+        "destinoCoords": {
+          "type": "object",
+          "description": "Coordenadas geográficas { lat, lng } de destino o null."
+        },
+        "notas": {
+          "type": "string",
+          "description": "Indicaciones opcionales para el chofer (piso, timbre, referencias).",
+          "maxLength": 300
+        },
+        "estado": {
+          "type": "string",
+          "description": "Estado actual del viaje en la central.",
+          "enum": ["Pendiente", "En camino", "Finalizado", "Cancelado"],
+          "maxLength": 20
+        },
+        "movil": {
+          "type": "string",
+          "description": "Número de móvil o nombre del chofer asignado.",
+          "maxLength": 80
+        },
+        "valor": {
+          "type": "number",
+          "description": "Valor total final del viaje en pesos argentinos (sincronizado con monto_total)."
+        },
+        "monto_base": {
+          "type": "number",
+          "description": "Importe base calculado por bajada de bandera y distancia en pesos argentinos."
+        },
+        "adicional_monto": {
+          "type": "number",
+          "enum": [0, 1000, 2000, 3000],
+          "description": "Adicional opcional ofrecido por el cliente (0, 1000, 2000 o 3000 ARS) para incentivar la toma rápida del viaje."
+        },
+        "monto_total": {
+          "type": "number",
+          "description": "Importe total del viaje (monto_base + adicional_monto) en pesos argentinos."
+        },
+        "distanciaKm": {
+          "type": "number",
+          "description": "Distancia estimada o recorrida en kilómetros."
+        },
+        "kilometros_recorridos": {
+          "type": "number",
+          "description": "Kilómetros recorridos cargados/confirmados al finalizar el viaje (acepta enteros y decimales)."
+        },
+        "metodo_pago": {
+          "type": "string",
+          "enum": ["Efectivo", "Mercado Pago"],
+          "maxLength": 20,
+          "description": "Medio de pago elegido por el pasajero: Efectivo o Mercado Pago."
+        },
+        "radio_busqueda_km": {
+          "type": "number",
+          "description": "Radio de búsqueda en kilómetros (inicia en 2 km y se amplía a 8 km tras 20 segundos sin aceptación)."
+        },
+        "choferCoords": {
+          "type": "object",
+          "description": "Ubicación GPS en vivo { lat, lng } del chofer asignado o null."
+        },
+        "choferHeading": {
+          "type": "number",
+          "description": "Rumbo/dirección en grados (0-360) del vehículo del chofer en movimiento."
+        },
+        "choferTelefono": {
+          "type": "string",
+          "maxLength": 30,
+          "description": "Teléfono del chofer asignado para llamada directa desde el seguimiento."
+        },
+        "choferAuto": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Modelo y patente del vehículo del chofer asignado."
+        },
+        "choferFoto": {
+          "type": "string",
+          "maxLength": 90000,
+          "description": "Foto comprimida en Data URL del chofer o vehículo asignado."
+        },
+        "creadoEn": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca temporal del servidor al crear la solicitud."
+        },
+        "actualizadoEn": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca temporal del servidor en la última actualización."
+        }
+      },
+      "required": [
+        "clienteUid",
+        "choferUid",
+        "nombre",
+        "telefono",
+        "origen",
+        "destino",
+        "notas",
+        "estado",
+        "movil",
+        "valor",
+        "distanciaKm",
+        "creadoEn",
+        "actualizadoEn"
+      ]
+    },
+    "MensajeChat": {
+      "title": "MensajeChat",
+      "description": "Mensaje de texto en vivo entre pasajero y chofer dentro de un viaje aceptado.",
+      "type": "object",
+      "properties": {
+        "viajeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "clienteUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "choferUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "remitenteUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "remitenteRol": {
+          "type": "string",
+          "enum": ["cliente", "chofer"],
+          "maxLength": 15
+        },
+        "remitenteNombre": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "texto": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "creadoEn": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "viajeId",
+        "clienteUid",
+        "choferUid",
+        "remitenteUid",
+        "remitenteRol",
+        "remitenteNombre",
+        "texto",
+        "creadoEn"
+      ]
+    },
+    "Chofer": {
+      "title": "Chofer",
+      "description": "Chofer registrado de Remis San Roque con datos personales, auto, patente, foto, disponibilidad y estado administrado por el dueño.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "UID de Firebase Auth del chofer.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "description": "Correo electrónico verificado del chofer.",
+          "maxLength": 120
+        },
+        "nombreCompleto": {
+          "type": "string",
+          "description": "Nombre y apellido completo del chofer.",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "telefono": {
+          "type": "string",
+          "description": "Celular de contacto del chofer.",
+          "minLength": 6,
+          "maxLength": 30,
+          "pattern": "^[0-9+\\-\\s()]{6,30}$"
+        },
+        "whatsapp": {
+          "type": "string",
+          "description": "Número de WhatsApp del chofer para contacto y aprobación.",
+          "maxLength": 30,
+          "pattern": "^[0-9+\\-\\s()]{6,30}$"
+        },
+        "dni": {
+          "type": "string",
+          "description": "Documento Nacional de Identidad del chofer.",
+          "maxLength": 15
+        },
+        "licencia": {
+          "type": "string",
+          "description": "Carnet de conducir obligatorio para choferes (número o categoría habilitante).",
+          "minLength": 4,
+          "maxLength": 40
+        },
+        "modeloVehiculo": {
+          "type": "string",
+          "description": "Marca, modelo y color o año del vehículo.",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "patente": {
+          "type": "string",
+          "description": "Dominio / patente del vehículo.",
+          "minLength": 5,
+          "maxLength": 15,
+          "pattern": "^[a-zA-Z0-9\\-\\s]{5,15}$"
+        },
+        "fotoData": {
+          "type": "string",
+          "description": "Foto comprimida en Data URL del auto del chofer.",
+          "maxLength": 90000
+        },
+        "disponible": {
+          "type": "boolean",
+          "description": "Indica si el chofer está disponible actualmente para recibir pedidos."
+        },
+        "rol": {
+          "type": "string",
+          "description": "Rol del usuario dentro del sistema.",
+          "enum": ["chofer"],
+          "maxLength": 10
+        },
+        "estado": {
+          "type": "string",
+          "description": "Estado de habilitación del chofer otorgado por el dueño (pausar nunca elimina datos).",
+          "enum": ["pendiente", "aprobado", "pausado", "rechazado"],
+          "maxLength": 15
+        },
+        "creadoEn": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha y hora de registro."
+        },
+        "actualizadoEn": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Última actualización del perfil o estado."
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "nombreCompleto",
+        "telefono",
+        "modeloVehiculo",
+        "patente",
+        "rol",
+        "estado",
+        "creadoEn",
+        "actualizadoEn"
+      ]
+    },
+    "ConfiguracionTarifas": {
+      "title": "ConfiguracionTarifas",
+      "description": "Parámetros globales vigentes de tarifa y porcentaje de comisión del dueño.",
+      "type": "object",
+      "properties": {
+        "bajadaBandera": {
+          "type": "number",
+          "description": "Importe base de bajada de bandera en pesos argentinos."
+        },
+        "precioPorKm": {
+          "type": "number",
+          "description": "Importe por kilómetro recorrido en pesos argentinos."
+        },
+        "comisionPorcentaje": {
+          "type": "number",
+          "description": "Porcentaje de comisión del dueño sobre lo recaudado por cada chofer."
+        },
+        "actualizadoEn": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca temporal del servidor de la última modificación."
+        },
+        "actualizadoPor": {
+          "type": "string",
+          "description": "Correo o identificador del administrador que actualizó las tarifas.",
+          "maxLength": 120
+        }
+      },
+      "required": [
+        "bajadaBandera",
+        "precioPorKm",
+        "actualizadoEn",
+        "actualizadoPor"
+      ]
+    }
+  },
+  "firestore": {
+    "/viajes/{viajeId}": {
+      "schema": {
+        "$ref": "#/entities/Viaje"
+      },
+      "description": "Colección principal de viajes solicitados por clientes y gestionados por la central y choferes aprobados."
+    },
+    "/viajes/{viajeId}/mensajes/{mensajeId}": {
+      "schema": {
+        "$ref": "#/entities/MensajeChat"
+      },
+      "description": "Mensajes de chat en vivo entre el pasajero y el chofer del viaje aceptado."
+    },
+    "/choferes/{choferId}": {
+      "schema": {
+        "$ref": "#/entities/Chofer"
+      },
+      "description": "Perfiles permanentes de choferes indexados por su UID de autenticación (se pausan/reanudan, nunca se eliminan)."
+    },
+    "/configuracion/{configId}": {
+      "schema": {
+        "$ref": "#/entities/ConfiguracionTarifas"
+      },
+      "description": "Configuración global de la remisería (documento 'tarifas' con bajada de bandera, valor por km y comisión del dueño)."
+    }
+  }
+}

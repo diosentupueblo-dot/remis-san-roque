@@ -1,0 +1,467 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable Hardened Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'diosentupueblo@gmail.com';
+    }
+
+    function isApprovedChofer() {
+      return isVerifiedUser()
+        && exists(/databases/$(database)/documents/choferes/$(request.auth.uid))
+        && get(/databases/$(database)/documents/choferes/$(request.auth.uid)).data.rol == 'chofer'
+        && get(/databases/$(database)/documents/choferes/$(request.auth.uid)).data.estado == 'aprobado';
+    }
+
+    function isValidCoords(c) {
+      return c is map
+        && c.keys().hasAll(['lat', 'lng'])
+        && c.keys().hasOnly(['lat', 'lng'])
+        && (c.lat is int || c.lat is float) && c.lat >= -90 && c.lat <= 90
+        && (c.lng is int || c.lng is float) && c.lng >= -180 && c.lng <= 180;
+    }
+
+    function isValidFotoData(val) {
+      return val is string
+        && val.size() <= 90000
+        && (val == '' || val.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$'));
+    }
+
+    function isValidViaje(data) {
+      return data.keys().hasAll([
+        'clienteUid',
+        'choferUid',
+        'nombre',
+        'telefono',
+        'origen',
+        'destino',
+        'notas',
+        'estado',
+        'movil',
+        'valor',
+        'distanciaKm',
+        'creadoEn',
+        'actualizadoEn'
+      ])
+      && data.keys().hasOnly([
+        'clienteUid',
+        'choferUid',
+        'nombre',
+        'telefono',
+        'origen',
+        'destino',
+        'origenCoords',
+        'destinoCoords',
+        'notas',
+        'estado',
+        'movil',
+        'valor',
+        'monto_base',
+        'adicional_monto',
+        'monto_total',
+        'distanciaKm',
+        'kilometros_recorridos',
+        'metodo_pago',
+        'radio_busqueda_km',
+        'choferCoords',
+        'choferHeading',
+        'choferTelefono',
+        'choferAuto',
+        'choferFoto',
+        'tipoViaje',
+        'pasajeros',
+        'boletoUnicoSentido',
+        'dePasada',
+        'creadoEn',
+        'actualizadoEn'
+      ])
+      && isValidId(data.clienteUid)
+      && data.choferUid is string && (data.choferUid == '' || isValidId(data.choferUid))
+      && data.nombre is string && data.nombre.size() >= 2 && data.nombre.size() <= 80
+      && data.telefono is string && data.telefono.size() <= 30 && (data.telefono == '' || data.telefono.matches('^[0-9+\\-\\s()]{6,30}$'))
+      && data.origen is string && data.origen.size() >= 3 && data.origen.size() <= 160
+      && data.destino is string && data.destino.size() >= 3 && data.destino.size() <= 160
+      && (!('origenCoords' in data) || data.origenCoords == null || isValidCoords(data.origenCoords))
+      && (!('destinoCoords' in data) || data.destinoCoords == null || isValidCoords(data.destinoCoords))
+      && data.notas is string && data.notas.size() <= 300
+      && data.estado is string && data.estado.size() <= 20 && data.estado in ['Pendiente', 'En camino', 'Finalizado', 'Cancelado']
+      && data.movil is string && data.movil.size() <= 80
+      && (data.valor is int || data.valor is float) && data.valor >= 0 && data.valor <= 10000000
+      && (!('monto_base' in data) || ((data.monto_base is int || data.monto_base is float) && data.monto_base >= 0 && data.monto_base <= 10000000))
+      && (!('adicional_monto' in data) || ((data.adicional_monto is int || data.adicional_monto is float) && data.adicional_monto in [0, 1000, 2000, 3000]))
+      && (!('monto_total' in data) || ((data.monto_total is int || data.monto_total is float) && data.monto_total >= 0 && data.monto_total <= 10000000))
+      && (data.distanciaKm is int || data.distanciaKm is float) && data.distanciaKm >= 0 && data.distanciaKm <= 5000
+      && (!('kilometros_recorridos' in data) || ((data.kilometros_recorridos is int || data.kilometros_recorridos is float) && data.kilometros_recorridos >= 0 && data.kilometros_recorridos <= 5000))
+      && (!('metodo_pago' in data) || (data.metodo_pago is string && data.metodo_pago.size() <= 20 && data.metodo_pago in ['Efectivo', 'Mercado Pago']))
+      && (!('radio_busqueda_km' in data) || ((data.radio_busqueda_km is int || data.radio_busqueda_km is float) && data.radio_busqueda_km >= 1 && data.radio_busqueda_km <= 50))
+      && (!('choferCoords' in data) || data.choferCoords == null || isValidCoords(data.choferCoords))
+      && (!('choferHeading' in data) || ((data.choferHeading is int || data.choferHeading is float) && data.choferHeading >= 0 && data.choferHeading <= 360))
+      && (!('choferTelefono' in data) || (data.choferTelefono is string && data.choferTelefono.size() <= 30 && (data.choferTelefono == '' || data.choferTelefono.matches('^[0-9+\\-\\s()]{6,30}$'))))
+      && (!('choferAuto' in data) || (data.choferAuto is string && data.choferAuto.size() <= 100))
+      && (!('choferFoto' in data) || isValidFotoData(data.choferFoto))
+      && (!('tipoViaje' in data) || (data.tipoViaje is string && data.tipoViaje in ['especial', 'boleto_unico']))
+      && (!('pasajeros' in data) || ((data.pasajeros is int || data.pasajeros is float) && data.pasajeros >= 1 && data.pasajeros <= 6))
+      && (!('boletoUnicoSentido' in data) || (data.boletoUnicoSentido is string && data.boletoUnicoSentido in ['sj_a_sm', 'sm_a_sj']))
+      && (!('dePasada' in data) || data.dePasada is bool)
+      && data.creadoEn is timestamp
+      && data.actualizadoEn is timestamp;
+    }
+
+    function isValidChofer(data) {
+      return data.keys().hasAll([
+        'uid',
+        'email',
+        'nombreCompleto',
+        'telefono',
+        'modeloVehiculo',
+        'patente',
+        'rol',
+        'estado',
+        'creadoEn',
+        'actualizadoEn'
+      ])
+      && data.keys().hasOnly([
+        'uid',
+        'email',
+        'nombreCompleto',
+        'telefono',
+        'whatsapp',
+        'dni',
+        'licencia',
+        'modeloVehiculo',
+        'patente',
+        'fotoData',
+        'disponible',
+        'zona',
+        'rol',
+        'estado',
+        'creadoEn',
+        'actualizadoEn'
+      ])
+      && isValidId(data.uid)
+      && data.email is string && data.email.size() <= 120
+      && data.nombreCompleto is string && data.nombreCompleto.size() >= 2 && data.nombreCompleto.size() <= 80
+      && data.telefono is string && data.telefono.size() >= 6 && data.telefono.size() <= 30 && data.telefono.matches('^[0-9+\\-\\s()]{6,30}$')
+      && (!('whatsapp' in data) || (data.whatsapp is string && data.whatsapp.size() <= 30 && (data.whatsapp == '' || data.whatsapp.matches('^[0-9+\\-\\s()]{6,30}$'))))
+      && (!('dni' in data) || (data.dni is string && data.dni.size() <= 15 && (data.dni == '' || data.dni.matches('^[0-9.\\-\\s]{6,15}$'))))
+      && (!('licencia' in data) || (data.licencia is string && data.licencia.size() <= 40))
+      && data.modeloVehiculo is string && data.modeloVehiculo.size() >= 2 && data.modeloVehiculo.size() <= 60
+      && data.patente is string && data.patente.size() >= 5 && data.patente.size() <= 15 && data.patente.matches('^[a-zA-Z0-9\\-\\s]{5,15}$')
+      && (!('fotoData' in data) || isValidFotoData(data.fotoData))
+      && (!('disponible' in data) || data.disponible is bool)
+      && (!('zona' in data) || (data.zona is string && data.zona in ['san_jose', 'santa_maria']))
+      && data.rol is string && data.rol == 'chofer' && data.rol.size() <= 10
+      && data.estado is string && data.estado.size() <= 15 && data.estado in ['pendiente', 'aprobado', 'pausado', 'rechazado']
+      && data.creadoEn is timestamp
+      && data.actualizadoEn is timestamp;
+    }
+
+    function isValidConfiguracionTarifas(data) {
+      return data.keys().hasAll([
+        'bajadaBandera',
+        'precioPorKm',
+        'actualizadoEn',
+        'actualizadoPor'
+      ])
+      && data.keys().hasOnly([
+        'bajadaBandera',
+        'precioPorKm',
+        'comisionPorcentaje',
+        'actualizadoEn',
+        'actualizadoPor'
+      ])
+      && (data.bajadaBandera is int || data.bajadaBandera is float)
+      && data.bajadaBandera >= 0 && data.bajadaBandera <= 1000000
+      && (data.precioPorKm is int || data.precioPorKm is float)
+      && data.precioPorKm >= 0 && data.precioPorKm <= 1000000
+      && (!('comisionPorcentaje' in data) || ((data.comisionPorcentaje is int || data.comisionPorcentaje is float) && data.comisionPorcentaje >= 0 && data.comisionPorcentaje <= 100))
+      && data.actualizadoEn is timestamp
+      && data.actualizadoPor is string && data.actualizadoPor.size() <= 120;
+    }
+
+    function isValidMensajeChat(data) {
+      return data.keys().hasAll([
+        'viajeId',
+        'clienteUid',
+        'choferUid',
+        'remitenteUid',
+        'remitenteRol',
+        'remitenteNombre',
+        'texto',
+        'creadoEn'
+      ])
+      && data.keys().hasOnly([
+        'viajeId',
+        'clienteUid',
+        'choferUid',
+        'remitenteUid',
+        'remitenteRol',
+        'remitenteNombre',
+        'texto',
+        'creadoEn'
+      ])
+      && isValidId(data.viajeId)
+      && isValidId(data.clienteUid)
+      && isValidId(data.choferUid)
+      && isValidId(data.remitenteUid)
+      && data.remitenteRol is string && data.remitenteRol.size() <= 15 && data.remitenteRol in ['cliente', 'chofer']
+      && data.remitenteNombre is string && data.remitenteNombre.size() >= 1 && data.remitenteNombre.size() <= 80
+      && data.texto is string && data.texto.size() >= 1 && data.texto.size() <= 500
+      && data.creadoEn is timestamp;
+    }
+
+    match /configuracion/{configId} {
+      allow get: if isVerifiedUser() && isValidId(configId);
+      allow list: if isVerifiedUser();
+
+      allow create: if isAdmin()
+        && configId == 'tarifas'
+        && isValidConfiguracionTarifas(incoming())
+        && incoming().actualizadoEn == request.time;
+
+      allow update: if isAdmin()
+        && configId == 'tarifas'
+        && isValidConfiguracionTarifas(incoming())
+        && incoming().actualizadoEn == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['bajadaBandera', 'precioPorKm', 'comisionPorcentaje', 'actualizadoEn', 'actualizadoPor']);
+
+      allow delete: if isAdmin() && isValidId(configId);
+    }
+
+    match /choferes/{choferId} {
+      allow get: if isVerifiedUser()
+        && isValidId(choferId)
+        && (isAdmin() || choferId == request.auth.uid);
+
+      allow list: if isVerifiedUser()
+        && (isAdmin() || existing().uid == request.auth.uid);
+
+      allow create: if isVerifiedUser()
+        && isValidId(choferId)
+        && choferId == request.auth.uid
+        && isValidChofer(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().rol == 'chofer'
+        && incoming().estado == 'pendiente'
+        && incoming().creadoEn == request.time
+        && incoming().actualizadoEn == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(choferId)
+        && isValidChofer(incoming())
+        && incoming().uid == existing().uid
+        && incoming().rol == existing().rol
+        && incoming().creadoEn == existing().creadoEn
+        && incoming().actualizadoEn == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['estado', 'disponible', 'actualizadoEn']))
+          || (
+            choferId == request.auth.uid
+            && existing().estado != 'rechazado'
+            && incoming().estado == existing().estado
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'nombreCompleto',
+              'telefono',
+              'whatsapp',
+              'dni',
+              'licencia',
+              'modeloVehiculo',
+              'patente',
+              'fotoData',
+              'disponible',
+              'zona',
+              'actualizadoEn'
+            ])
+          )
+        );
+
+      // Nunca eliminar choferes: solo pausar o reanudar para conservar todo el historial
+      allow delete: if false;
+    }
+
+    match /viajes/{viajeId} {
+      allow get: if isVerifiedUser()
+        && isValidId(viajeId)
+        && (
+          isAdmin()
+          || existing().clienteUid == request.auth.uid
+          || (isApprovedChofer() && (existing().estado == 'Pendiente' || existing().choferUid == request.auth.uid))
+        );
+
+      allow list: if isVerifiedUser()
+        && (
+          isAdmin()
+          || existing().clienteUid == request.auth.uid
+          || (isApprovedChofer() && (existing().estado == 'Pendiente' || existing().choferUid == request.auth.uid))
+        );
+
+      allow create: if isVerifiedUser()
+        && isValidId(viajeId)
+        && isValidViaje(incoming())
+        && incoming().clienteUid == request.auth.uid
+        && incoming().choferUid == ''
+        && incoming().estado == 'Pendiente'
+        && incoming().movil == ''
+        && 'monto_base' in incoming()
+        && 'adicional_monto' in incoming()
+        && 'monto_total' in incoming()
+        && incoming().monto_total == incoming().monto_base + incoming().adicional_monto
+        && incoming().valor == incoming().monto_total
+        && incoming().creadoEn == request.time
+        && incoming().actualizadoEn == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(viajeId)
+        && isValidViaje(incoming())
+        && ((existing().estado != 'Finalizado' && existing().estado != 'Cancelado') || isAdmin())
+        && incoming().clienteUid == existing().clienteUid
+        && incoming().creadoEn == existing().creadoEn
+        && incoming().actualizadoEn == request.time
+        && (
+          (isAdmin() && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['choferUid', 'movil', 'valor', 'monto_base', 'adicional_monto', 'monto_total', 'distanciaKm', 'kilometros_recorridos', 'estado', 'actualizadoEn'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['choferUid', 'movil', 'valor', 'distanciaKm', 'estado', 'actualizadoEn'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['choferUid', 'movil', 'actualizadoEn'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['movil', 'valor', 'monto_base', 'adicional_monto', 'monto_total', 'distanciaKm', 'kilometros_recorridos', 'actualizadoEn'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['movil', 'valor', 'distanciaKm', 'actualizadoEn'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['valor', 'monto_base', 'monto_total', 'distanciaKm', 'kilometros_recorridos', 'actualizadoEn'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['valor', 'distanciaKm', 'actualizadoEn'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['estado', 'actualizadoEn'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['choferUid', 'estado', 'actualizadoEn'])
+          ))
+          || (
+            existing().clienteUid == request.auth.uid
+            && existing().estado == 'Pendiente'
+            && existing().choferUid == ''
+            && existing().movil == ''
+            && incoming().adicional_monto in [0, 1000, 2000, 3000]
+            && (
+              ('monto_base' in existing() && incoming().monto_base == existing().monto_base)
+              || (!('monto_base' in existing()) && incoming().monto_base == existing().valor)
+            )
+            && incoming().monto_total == incoming().monto_base + incoming().adicional_monto
+            && incoming().valor == incoming().monto_total
+            && incoming().diff(existing()).affectedKeys().hasOnly(['adicional_monto', 'monto_base', 'monto_total', 'valor', 'actualizadoEn'])
+          )
+          || (
+            existing().clienteUid == request.auth.uid
+            && existing().estado == 'Pendiente'
+            && existing().choferUid == ''
+            && incoming().radio_busqueda_km == 8
+            && incoming().diff(existing()).affectedKeys().hasOnly(['radio_busqueda_km', 'actualizadoEn'])
+          )
+          || (
+            existing().clienteUid == request.auth.uid
+            && existing().estado in ['Pendiente', 'En camino']
+            && incoming().estado == 'Cancelado'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['estado', 'actualizadoEn'])
+          )
+          || (
+            isApprovedChofer()
+            && existing().estado == 'Pendiente'
+            && (existing().choferUid == '' || existing().choferUid == request.auth.uid)
+            && incoming().choferUid == request.auth.uid
+            && incoming().estado in ['Pendiente', 'En camino']
+            && incoming().diff(existing()).affectedKeys().hasOnly(['choferUid', 'movil', 'choferTelefono', 'choferAuto', 'choferFoto', 'choferCoords', 'choferHeading', 'estado', 'actualizadoEn'])
+          )
+          || (
+            isApprovedChofer()
+            && existing().choferUid == request.auth.uid
+            && existing().estado in ['Pendiente', 'En camino']
+            && incoming().diff(existing()).affectedKeys().hasOnly(['choferCoords', 'choferHeading', 'actualizadoEn'])
+          )
+          || (
+            isApprovedChofer()
+            && existing().choferUid == request.auth.uid
+            && existing().estado != 'Finalizado'
+            && existing().estado != 'Cancelado'
+            && incoming().choferUid == existing().choferUid
+            && incoming().estado in ['En camino', 'Finalizado']
+            && (
+              ('adicional_monto' in existing() && incoming().adicional_monto == existing().adicional_monto)
+              || (!('adicional_monto' in existing()) && incoming().adicional_monto == 0)
+            )
+            && incoming().monto_total == incoming().monto_base + incoming().adicional_monto
+            && incoming().valor == incoming().monto_total
+            && incoming().diff(existing()).affectedKeys().hasOnly(['estado', 'valor', 'monto_base', 'adicional_monto', 'monto_total', 'distanciaKm', 'kilometros_recorridos', 'choferCoords', 'choferHeading', 'actualizadoEn'])
+          )
+          || (
+            isApprovedChofer()
+            && existing().choferUid == request.auth.uid
+            && existing().estado != 'Finalizado'
+            && existing().estado != 'Cancelado'
+            && incoming().choferUid == existing().choferUid
+            && incoming().estado in ['En camino', 'Finalizado']
+            && incoming().diff(existing()).affectedKeys().hasOnly(['estado', 'actualizadoEn'])
+          )
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(viajeId)
+        && isAdmin();
+
+      match /mensajes/{mensajeId} {
+        allow get: if isVerifiedUser()
+          && isValidId(viajeId)
+          && isValidId(mensajeId)
+          && (
+            isAdmin()
+            || existing().clienteUid == request.auth.uid
+            || existing().choferUid == request.auth.uid
+          );
+
+        allow list: if isVerifiedUser()
+          && isValidId(viajeId)
+          && (
+            isAdmin()
+            || existing().clienteUid == request.auth.uid
+            || existing().choferUid == request.auth.uid
+          );
+
+        allow create: if isVerifiedUser()
+          && isValidId(viajeId)
+          && isValidId(mensajeId)
+          && isValidMensajeChat(incoming())
+          && incoming().viajeId == viajeId
+          && incoming().remitenteUid == request.auth.uid
+          && incoming().creadoEn == request.time
+          && exists(/databases/$(database)/documents/viajes/$(viajeId))
+          && get(/databases/$(database)/documents/viajes/$(viajeId)).data.choferUid != ''
+          && get(/databases/$(database)/documents/viajes/$(viajeId)).data.estado in ['Pendiente', 'En camino']
+          && incoming().clienteUid == get(/databases/$(database)/documents/viajes/$(viajeId)).data.clienteUid
+          && incoming().choferUid == get(/databases/$(database)/documents/viajes/$(viajeId)).data.choferUid
+          && (
+            (request.auth.uid == get(/databases/$(database)/documents/viajes/$(viajeId)).data.clienteUid && incoming().remitenteRol == 'cliente')
+            || (request.auth.uid == get(/databases/$(database)/documents/viajes/$(viajeId)).data.choferUid && incoming().remitenteRol == 'chofer')
+          );
+
+        allow update, delete: if false;
+      }
+    }
+  }
+}
